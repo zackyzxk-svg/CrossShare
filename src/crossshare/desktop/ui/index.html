@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrossShare</title>
+<style>
+:root{--c:#2d6cdf;--bg:#f4f6f9;--bd:#e3e7ee;--mut:#6b7280;--ok:#16a34a;--err:#dc2626}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:#1f2937;background:var(--bg);display:flex;flex-direction:column;user-select:none}
+#top{display:flex;flex:1;min-height:0}
+aside{width:180px;background:#fff;border-right:1px solid var(--bd);padding:14px 10px;display:flex;flex-direction:column;gap:4px}
+aside h1{font-size:18px;margin:0 8px 14px;color:var(--c)}
+aside button{all:unset;padding:9px 12px;border-radius:7px;cursor:pointer}
+aside button.on{background:#e8f0ff;color:var(--c);font-weight:600}
+aside button:hover:not(.on){background:#f3f4f6}
+aside .ver{margin-top:auto;color:var(--mut);font-size:12px;padding:0 8px}
+main{flex:1;overflow:auto;padding:18px 22px}
+section{display:none} section.on{display:block}
+h2{font-size:17px;margin:0 0 14px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.row label{width:84px;color:var(--mut);flex:none}
+.path{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#f9fafb;border:1px solid var(--bd);padding:6px 9px;border-radius:6px;user-select:text}
+input[type=text],input[type=password],input[type=number]{flex:1;min-width:0;padding:7px 9px;border:1px solid #cfd6e1;border-radius:6px;font:inherit;user-select:text}
+input[type=number]{flex:none;width:100px}
+button.b{padding:7px 14px;border:1px solid #cfd6e1;background:#fff;border-radius:6px;cursor:pointer;font:inherit;white-space:nowrap}
+button.b:hover{background:#f3f4f6} button.b:disabled{opacity:.5;cursor:default}
+button.p{background:var(--c);border-color:var(--c);color:#fff} button.p:hover{background:#2459c0}
+button.d{color:var(--err)}
+.hint{color:var(--mut);font-size:13px}
+.status{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:#9ca3af} .dot.on{background:var(--ok)}
+.urls a{display:block;color:var(--c);cursor:pointer;margin:3px 0;user-select:text;font-family:ui-monospace,Menlo,Consolas,monospace}
+.list{border:1px solid var(--bd);border-radius:8px;overflow:hidden;background:#fff}
+.item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #f0f2f5}
+.item:last-child{border-bottom:0}
+.item.click{cursor:pointer} .item.click:hover{background:#f7f9fc}
+.item .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .m{color:var(--mut);font-size:12px;white-space:nowrap}
+.empty{padding:18px;color:var(--mut);text-align:center}
+.crumbs{margin:4px 0 10px} .crumbs a{color:var(--c);cursor:pointer}
+.err{color:var(--err);margin:8px 0;white-space:pre-line}
+#drop{position:fixed;inset:0;background:rgba(45,108,223,.12);border:3px dashed var(--c);display:none;align-items:center;justify-content:center;font-size:20px;color:var(--c);pointer-events:none;z-index:9}
+#tasks{background:#fff;border-top:1px solid var(--bd);max-height:260px;overflow:auto;padding:8px 16px;display:none}
+#tasks .hd{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-bottom:4px}
+.task{display:flex;align-items:center;gap:10px;padding:5px 0}
+.task .n{width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task .n small{color:var(--mut)}
+.task.remote .bar i{background:#8b5cf6}
+.task.queued .bar i{background:#d1d5db}
+.bar{flex:1;height:7px;background:#eef1f5;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c);width:0}
+.task.done .bar i{background:var(--ok)} .task.error .bar i,.task.cancelled .bar i,.task.interrupted .bar i{background:#9ca3af}
+.task .m{width:240px;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task .m.e{color:var(--err)}
+#toast{position:fixed;right:18px;bottom:18px;background:#111827;color:#fff;padding:10px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:360px;z-index:10}
+</style></head><body>
+<div id="top">
+<aside>
+  <h1>CrossShare</h1>
+  <button data-tab="share" class="on">我的共享</button>
+  <button data-tab="peers">附近设备</button>
+  <button data-tab="settings">传输设置</button>
+  <div class="ver" id="ver"></div>
+</aside>
+<main>
+  <!-- 我的共享 -->
+  <section id="tab-share" class="on">
+    <h2>我的共享 <span class="status" style="margin-left:10px;font-size:14px"><span class="dot" id="dot"></span><span id="stxt">未共享</span></span></h2>
+    <div class="card">
+      <div class="row"><label>共享目录</label><div class="path" id="share_dir"></div>
+        <button class="b" data-choose="share_dir">选择…</button><button class="b" data-open="share_dir">打开</button></div>
+      <div class="row"><label>设备名称</label><input type="text" id="name" maxlength="64"></div>
+      <div class="row"><label>端口</label><input type="number" id="port" min="1024" max="65535">
+        <span class="hint">被占用时自动使用下一个端口</span></div>
+      <div class="row"><label>访问密码</label><input type="password" id="password" placeholder="留空则同一网络内任何人都可访问" autocomplete="off"></div>
+      <div class="row"><label></label><label style="width:auto;color:inherit"><input type="checkbox" id="allow_upload"> 允许其他设备上传文件到共享目录</label></div>
+      <div class="row"><label></label><button class="b p" id="toggle">开始共享</button></div>
+      <div class="err" id="share_err"></div>
+    </div>
+    <div class="card" id="urlcard" style="display:none">
+      <div style="font-weight:600;margin-bottom:4px">其他设备可通过浏览器访问 (手机也可以):</div>
+      <div class="urls" id="urls"></div>
+      <div class="hint">安装了 CrossShare 的电脑会在「附近设备」里自动看到本机。</div>
+    </div>
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:6px">收到的文件</div>
+      <div id="received" class="hint">暂无</div>
+    </div>
+  </section>
+
+  <!-- 传输设置 -->
+  <section id="tab-settings">
+    <h2>传输设置</h2>
+    <div class="card">
+      <div class="row"><label>同时任务数</label><input type="number" id="max_tasks" min="1" max="10">
+        <span class="hint">同时进行的传输任务数, 超出的任务排队等待</span></div>
+      <div class="row"><label>并行连接数</label><input type="number" id="threads" min="1" max="16">
+        <span class="hint">每个任务用几条连接同时传; 大文件会拆成同样多的段</span></div>
+      <div class="row"><label>下载保存到</label><div class="path" id="download_dir2"></div>
+        <button class="b" data-choose="download_dir">更改…</button><button class="b" data-open="download_dir">打开</button></div>
+      <div class="hint" style="margin-top:8px">一般局域网用默认值 (3 个任务 × 4 条连接) 即可。Wi-Fi 信号差或大量小文件时, 可以把并行连接数调到 6–8。</div>
+    </div>
+  </section>
+
+  <!-- 附近设备 -->
+  <section id="tab-peers">
+    <div id="peer-list-view">
+      <h2>附近设备 <button class="b" id="refresh" style="margin-left:10px">刷新</button></h2>
+      <div class="list" id="peers"><div class="empty">正在搜索…</div></div>
+      <div class="row" style="margin-top:14px"><input type="text" id="manual" placeholder="手动输入地址, 例如 192.168.1.5:8765">
+        <button class="b" id="connect">连接</button></div>
+      <div class="hint">搜不到时: 确认两台设备在同一网络, 并在防火墙中放行 CrossShare。</div>
+    </div>
+
+    <div id="browser-view" style="display:none">
+      <h2><button class="b" id="back">‹ 返回</button> <span id="peer-title" style="margin-left:6px"></span></h2>
+      <div class="card" id="pwcard" style="display:none">
+        <div class="row"><label>访问密码</label><input type="password" id="peer_pw" autocomplete="off"><button class="b p" id="pw_ok">确定</button></div>
+      </div>
+      <div class="row">
+        <div class="crumbs" id="crumbs" style="flex:1"></div>
+        <button class="b" id="sendfiles">发送文件到此处…</button>
+        <button class="b p" id="dl" disabled>下载所选</button>
+      </div>
+      <div class="err" id="browse_err"></div>
+      <div class="list" id="files"></div>
+      <div class="row" style="margin-top:12px"><label>保存到</label><div class="path" id="download_dir"></div>
+        <button class="b" data-choose="download_dir">更改…</button><button class="b" data-open="download_dir">打开</button></div>
+      <div class="hint">也可以把文件或文件夹直接拖进窗口, 发送到当前目录。</div>
+    </div>
+  </section>
+</main>
+</div>
+
+<div id="tasks"><div class="hd"><span id="taskhd">传输</span><button class="b" id="clear">清除已完成</button></div><div id="tasklist"></div></div>
+<div id="drop">松开即可发送到当前目录</div>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+function el(tag, text, cls){const e=document.createElement(tag); if(text!=null) e.textContent=text; if(cls) e.className=cls; return e}
+function human(n){const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++}return (i?n.toFixed(1):n)+' '+u[i]}
+function errMsg(e){return (e && (e.message || e.toString())) || '未知错误'}
+let toastTimer; function toast(msg){const t=$('toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.opacity=0,3000)}
+
+let api, state, peer = null, cwd = '', selected = new Set();
+const tasks = new Map();
+
+// ---------------- 标签页
+document.querySelectorAll('aside button[data-tab]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('aside button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab === 'peers' && !peer) refreshPeers();
+});
+
+// ---------------- 状态渲染
+function render(s){
+  state = s;
+  $('ver').textContent = 'v' + s.version;
+  const st = s.settings;
+  $('share_dir').textContent = st.share_dir; $('share_dir').title = st.share_dir;
+  for (const id of ['download_dir', 'download_dir2']) { $(id).textContent = st.download_dir; $(id).title = st.download_dir }
+  if (document.activeElement !== $('max_tasks')) $('max_tasks').value = st.max_tasks;
+  if (document.activeElement !== $('threads')) $('threads').value = st.threads;
+  if (document.activeElement !== $('name')) $('name').value = st.name;
+  if (document.activeElement !== $('port')) $('port').value = st.port;
+  $('allow_upload').checked = st.allow_upload;
+  $('dot').classList.toggle('on', s.sharing);
+  $('stxt').textContent = s.sharing ? '共享中 (端口 ' + s.port + ')' : '未共享';
+  $('toggle').textContent = s.sharing ? '停止共享' : '开始共享';
+  $('toggle').classList.toggle('p', !s.sharing); $('toggle').classList.toggle('d', s.sharing);
+  for (const id of ['name','port','password','allow_upload']) $(id).disabled = s.sharing;
+  document.querySelector('[data-choose=share_dir]').disabled = s.sharing;
+  $('urlcard').style.display = s.sharing ? '' : 'none';
+  const u = $('urls'); u.innerHTML = '';
+  for (const url of s.urls){ const a = el('a', url); a.onclick = () => api.open_url(url); u.append(a) }
+  for (const t of s.tasks) tasks.set(t.id, t);
+  renderTasks();
+}
+
+document.querySelectorAll('[data-choose]').forEach(b => b.onclick = async () => render(await api.choose_folder(b.dataset.choose)));
+document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => api.open_path(b.dataset.open));
+
+$('toggle').onclick = async () => {
+  $('share_err').textContent = '';
+  try {
+    if (state.sharing) render(await api.stop_sharing());
+    else render(await api.start_sharing({name: $('name').value, port: +$('port').value,
+                password: $('password').value, allow_upload: $('allow_upload').checked}));
+  } catch (e) { $('share_err').textContent = errMsg(e) }
+};
+for (const id of ['max_tasks', 'threads']) $(id).onchange = async () => {
+  try { render(await api.save_settings({[id]: +$(id).value})); toast('已保存') } catch (e) { toast(errMsg(e)) }
+};
+$('allow_upload').onchange = () => api.save_settings({allow_upload: $('allow_upload').checked}).then(render);
+
+// ---------------- 附近设备
+async function refreshPeers(){
+  const box = $('peers'); box.innerHTML = ''; box.append(el('div', '正在搜索…', 'empty'));
+  $('refresh').disabled = true;
+  try {
+    const list = await api.discover();
+    box.innerHTML = '';
+    if (!list.length) box.append(el('div', '没有发现其他设备', 'empty'));
+    for (const p of list){
+      const it = el('div', null, 'item click');
+      it.append(el('span', '💻'), el('span', p.name, 'n'),
+        el('span', p.host + ':' + p.port + (p.auth ? ' · 🔒' : '') + (p.upload ? ' · 可上传' : ''), 'm'));
+      it.onclick = () => openPeer(p.host + ':' + p.port, p.name);
+      box.append(it);
+    }
+  } catch (e) { box.innerHTML = ''; box.append(el('div', errMsg(e), 'empty')) }
+  $('refresh').disabled = false;
+}
+$('refresh').onclick = refreshPeers;
+$('connect').onclick = () => { const a = $('manual').value.trim(); if (a) openPeer(a, a) };
+$('manual').onkeydown = e => { if (e.key === 'Enter') $('connect').click() };
+$('back').onclick = () => { peer = null; $('browser-view').style.display = 'none'; $('peer-list-view').style.display = ''; refreshPeers() };
+
+function openPeer(addr, name){
+  peer = {addr, name}; cwd = '';
+  $('peer-title').textContent = name;
+  $('peer-list-view').style.display = 'none'; $('browser-view').style.display = '';
+  $('pwcard').style.display = 'none';
+  browse('');
+}
+
+async function browse(path){
+  $('browse_err').textContent = ''; selected.clear(); updateDl();
+  let d;
+  try { d = await api.browse(peer.addr, path) }
+  catch (e) {
+    const m = errMsg(e);
+    if (m.includes('密码')) { $('pwcard').style.display = ''; $('peer_pw').focus(); $('files').innerHTML = '' }
+    $('browse_err').textContent = m; return;
+  }
+  $('pwcard').style.display = 'none';
+  cwd = d.path;
+  const c = $('crumbs'); c.innerHTML = '';
+  const root = el('a', '根目录'); root.onclick = () => browse(''); c.append(root);
+  let acc = '';
+  for (const part of cwd ? cwd.split('/') : []) {
+    acc = acc ? acc + '/' + part : part; const target = acc;
+    const a = el('a', part); a.onclick = () => browse(target); c.append(' / ', a);
+  }
+  const box = $('files'); box.innerHTML = '';
+  if (!d.entries.length) box.append(el('div', '空目录', 'empty'));
+  for (const e of d.entries){
+    const p = cwd ? cwd + '/' + e.name : e.name;
+    const it = el('div', null, 'item' + (e.is_dir ? ' click' : ''));
+    const cb = el('input'); cb.type = 'checkbox';
+    cb.onclick = ev => { ev.stopPropagation(); cb.checked ? selected.add(p) : selected.delete(p); updateDl() };
+    it.append(cb, el('span', e.is_dir ? '📁' : '📄'), el('span', e.name, 'n'),
+      el('span', (e.is_dir ? '' : human(e.size) + ' · ') + new Date(e.mtime * 1000).toLocaleString(), 'm'));
+    it.onclick = () => { if (e.is_dir) browse(p); else { cb.checked = !cb.checked; cb.onclick({stopPropagation(){}}) } };
+    box.append(it);
+  }
+}
+function updateDl(){ $('dl').disabled = !selected.size; $('dl').textContent = selected.size ? '下载所选 (' + selected.size + ')' : '下载所选' }
+
+$('pw_ok').onclick = async () => { await api.set_peer_password(peer.addr, $('peer_pw').value); browse(cwd) };
+$('peer_pw').onkeydown = e => { if (e.key === 'Enter') $('pw_ok').click() };
+$('dl').onclick = async () => {
+  try { await api.download(peer.addr, [...selected], peer.name); toast('已加入下载: ' + state.settings.download_dir) }
+  catch (e) { toast(errMsg(e)) }
+};
+async function sendPaths(paths){
+  if (!peer) { toast('请先在「附近设备」中打开一个设备'); return }
+  if (!paths || !paths.length) return;
+  try { await api.send(peer.addr, cwd, paths, peer.name) } catch (e) { toast(errMsg(e)) }
+}
+$('sendfiles').onclick = async () => sendPaths(await api.choose_files());
+
+// 拖放: 真实文件路径由 Python 端取得, 这里只负责视觉提示
+let dragDepth = 0;
+document.addEventListener('dragenter', e => { e.preventDefault(); if (peer && ++dragDepth) $('drop').style.display = 'flex' });
+document.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop').style.display = 'none' } });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').style.display = 'none' });
+
+// ---------------- 传输列表
+const KIND = {
+  download: {icon: '⬇', verb: '下载', dir: '来自'},
+  upload:   {icon: '⬆', verb: '发送', dir: '到'},
+  serve:    {icon: '📤', verb: '从本机下载', remote: true},
+  receive:  {icon: '📥', verb: '发来', remote: true},
+};
+const STATUS = {done: '完成', cancelled: '已取消', error: '失败', interrupted: '连接中断', queued: '排队中'};
+function renderTasks(){
+  const box = $('tasklist'); box.innerHTML = '';
+  $('tasks').style.display = tasks.size ? 'block' : 'none';
+  const list = [...tasks.values()];
+  const active = list.filter(t => t.status === 'running' || t.status === 'queued').length;
+  $('taskhd').textContent = '传输' + (active ? ' (进行中 ' + active + ')' : '');
+  // 进行中的排前面, 其余按开始顺序倒序
+  list.reverse().sort((a, b) => (b.status === 'running') - (a.status === 'running'));
+  for (const t of list){
+    const k = KIND[t.kind] || KIND.download;
+    const row = el('div', null, 'task ' + t.status + (k.remote ? ' remote' : ''));
+    const bar = el('div', null, 'bar'), fill = el('i'); bar.append(fill);
+    const pct = t.status === 'done' ? 100 : (t.total ? Math.min(t.bytes * 100 / t.total, 100) : 0);
+    fill.style.width = pct.toFixed(1) + '%';
+    let m;
+    if (t.status === 'running') m = pct.toFixed(0) + '% · ' + human(t.speed) + '/s · ' +
+      (t.total_files > 1 && !k.remote ? t.files + '/' + t.total_files + ' 个文件 · ' : '') + human(t.bytes) + '/' + human(t.total);
+    else if (t.status === 'done') m = '完成 · ' + (k.remote ? '' : t.files + ' 个文件 · ') + human(t.bytes) + ' · ' + human(t.speed) + '/s';
+    else if (t.status === 'error') m = t.error || '失败';
+    else m = STATUS[t.status] || t.status;
+    if (k.remote && t.status === 'cancelled') m = '对方已取消';
+    const meta = el('span', m, 'm' + (t.status === 'error' ? ' e' : '')); meta.title = m;
+    const name = el('span', null, 'n');
+    if (k.remote) { name.append(k.icon + ' '); name.append(el('small', t.peer + ' ' + k.verb + ' ')); name.append(t.label) }
+    else { name.append(k.icon + ' ' + k.verb + ' ' + t.label + ' '); name.append(el('small', k.dir + ' ' + t.peer)) }
+    name.title = name.textContent;
+    row.append(name, bar, meta);
+    if (!k.remote && (t.status === 'running' || t.status === 'queued')) {
+      const c = el('button', '取消', 'b'); c.onclick = () => api.cancel_task(t.id); row.append(c);
+    }
+    box.append(row);
+  }
+}
+$('clear').onclick = async () => {
+  for (const [k, t] of tasks) if (t.status !== 'running' && t.status !== 'queued') tasks.delete(k);
+  render(await api.clear_tasks());
+};
+
+// ---------------- 后端推送的事件
+const received = [];
+window.onBackendEvent = ev => {
+  if (ev.type === 'remote_task') {
+    const old = tasks.get(ev.task.id); tasks.set(ev.task.id, ev.task); renderTasks();
+    if (!old) toast(ev.task.peer + (ev.task.kind === 'serve' ? ' 开始下载: ' : ' 开始发送: ') + ev.task.label);
+  } else if (ev.type === 'task') {
+    const old = tasks.get(ev.task.id); tasks.set(ev.task.id, ev.task); renderTasks();
+    if (ev.task.status !== 'running' && (!old || old.status === 'running')) {
+      if (ev.task.status === 'done') toast((ev.task.kind === 'upload' ? '发送完成: ' : '下载完成: ') + ev.task.label);
+      else if (ev.task.status === 'error') toast('失败: ' + ev.task.error);
+      if (ev.task.kind === 'upload' && peer) browse(cwd);
+    }
+  } else if (ev.type === 'received') {
+    received.unshift(ev); if (received.length > 50) received.pop();
+    const box = $('received'); box.innerHTML = ''; box.className = 'list';
+    for (const r of received) {
+      const it = el('div', null, 'item'); it.append(el('span', '📥'), el('span', r.path, 'n'), el('span', human(r.size) + ' · 来自 ' + r.from, 'm'));
+      box.append(it);
+    }
+    toast('收到文件: ' + ev.path);
+  } else if (ev.type === 'dropped') {
+    sendPaths(ev.paths);
+  }
+};
+
+async function init(){ if (api) return; api = window.pywebview.api; render(await api.get_state()) }
+window.addEventListener('pywebviewready', init);
+if (window.pywebview && window.pywebview.api) init();
+</script>
+</body></html>

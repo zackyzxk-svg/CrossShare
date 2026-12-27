@@ -1,0 +1,96 @@
+name: build
+
+# 推送到 main / 提交 PR: 测试 + 构建 (产物在 Actions 页面下载)
+# 推送 v* 标签: 另外创建 GitHub Release 并附上三个平台的安装包
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            artifact: CrossShare-macOS
+          - os: windows-latest
+            artifact: CrossShare-Windows
+          - os: ubuntu-22.04
+            artifact: CrossShare-Linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Linux 运行库 (Qt WebEngine 所需)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+            libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libnss3
+
+      - run: pip install -r requirements.txt
+
+      - name: 测试
+        run: python -m unittest discover -s tests -v
+
+      - name: 构建 DMG (macOS)
+        if: runner.os == 'macOS'
+        # setup-python 提供的 Python 不一定是 universal2, CI 上只构建 Apple 芯片版本
+        env:
+          PYTHON: python
+          CROSSSHARE_ARCH: arm64
+          CROSSSHARE_MIN_MACOS: "11.0"
+          CROSSSHARE_OUT: "."   # CI 上产物放在仓库目录内
+        run: |
+          packaging/build_macos.sh
+          mv dist/CrossShare-*-macOS.dmg ${{ matrix.artifact }}.dmg
+
+      - name: 构建 (Windows / Linux)
+        if: runner.os != 'macOS'
+        run: pyinstaller --noconfirm packaging/CrossShare.spec
+      - name: 打包产物 (Windows)
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path dist/CrossShare -DestinationPath ${{ matrix.artifact }}.zip
+      - name: 打包产物 (Linux)
+        if: runner.os == 'Linux'
+        run: tar -C dist -czf ${{ matrix.artifact }}.tar.gz CrossShare
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}.*
+
+  ios:
+    # 只检查能否编译; 安装到手机需要个人签名, 见 README
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: 编译 iOS App (模拟器, 不签名)
+        working-directory: ios
+        run: |
+          xcodegen generate
+          xcodebuild -project CrossShare.xcodeproj -scheme CrossShare \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: CrossShare-*
+          generate_release_notes: true

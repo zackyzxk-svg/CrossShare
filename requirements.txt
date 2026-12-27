@@ -1,0 +1,6 @@
+# 开发 / 打包环境, 在 Repository 目录下运行: pip install -r requirements.txt
+# 以可编辑方式安装本项目 (含桌面界面依赖, 见 pyproject.toml)
+-e .[desktop]
+
+# 打包
+pyinstaller>=6.0

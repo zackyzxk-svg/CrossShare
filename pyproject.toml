@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "crossshare"
+dynamic = ["version"]
+description = "跨平台局域网文件分享"
+readme = "README.md"
+requires-python = ">=3.8"
+# 服务端、客户端、命令行只用标准库, 无运行依赖
+dependencies = []
+
+[project.optional-dependencies]
+# 桌面界面。Linux 上使用 Qt 后端, 可通过 pip 安装, 无需系统 GTK/WebKit 开发包
+desktop = [
+    "pywebview>=5.0",
+    "PyQt6; sys_platform == 'linux'",
+    "PyQt6-WebEngine; sys_platform == 'linux'",
+    "qtpy; sys_platform == 'linux'",
+]
+
+[project.scripts]
+crossshare = "crossshare.__main__:run"
+
+[tool.setuptools.dynamic]
+version = { attr = "crossshare.constants.VERSION" }
+
+[tool.setuptools.package-data]
+crossshare = ["desktop/ui/*.html", "server/web/*.html"]

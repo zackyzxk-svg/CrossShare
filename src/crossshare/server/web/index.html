@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrossShare</title>
+<style>
+ body{font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;margin:0;background:#f5f6f8;color:#222}
+ header{background:#2d6cdf;color:#fff;padding:12px 20px;display:flex;align-items:baseline;gap:12px}
+ header h1{font-size:20px;margin:0} header span{opacity:.85;font-size:14px}
+ main{max-width:960px;margin:0 auto;padding:16px}
+ nav{margin-bottom:12px;font-size:15px} nav a{color:#2d6cdf;text-decoration:none}
+ #up{border:2px dashed #b8c4d9;border-radius:8px;padding:14px;margin-bottom:14px;background:#fff;text-align:center}
+ #up.drag{border-color:#2d6cdf;background:#eef4ff}
+ #status{font-size:13px;color:#555;margin-top:6px;white-space:pre-line}
+ table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden}
+ th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #eee;font-size:14px}
+ th{background:#fafbfc;font-weight:600} td a{color:#222;text-decoration:none;word-break:break-all} td a:hover{color:#2d6cdf}
+ td.s,th.s{text-align:right;white-space:nowrap} td.t{white-space:nowrap;color:#666}
+ @media(max-width:600px){td.t,th.t{display:none}}
+</style></head><body>
+<header><h1>CrossShare</h1><span id="host"></span></header>
+<main>
+ <nav id="crumbs"></nav>
+ <div id="up" hidden>拖拽文件到此处, 或 <input type="file" id="picker" multiple><div id="status"></div></div>
+ <table><thead><tr><th>名称</th><th class="s">大小</th><th class="t">修改时间</th></tr></thead><tbody id="list"></tbody></table>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const enc = p => p.split('/').map(encodeURIComponent).join('/');
+let cur = '';
+function human(n){const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++}return (i?n.toFixed(1):n)+' '+u[i]}
+function el(tag, text, attrs){const e=document.createElement(tag);if(text!=null)e.textContent=text;Object.assign(e,attrs||{});return e}
+async function load(){
+  cur = decodeURIComponent(location.hash.slice(1));
+  const r = await fetch('/api/list?path='+encodeURIComponent(cur));
+  const tb = $('list'); tb.innerHTML='';
+  if(!r.ok){tb.append(el('tr')).append(el('td','无法打开: '+r.status));return}
+  const d = await r.json(); cur = d.path;
+  const nav=$('crumbs'); nav.innerHTML=''; nav.append(el('a','根目录',{href:'#'}));
+  let acc=''; for(const part of cur?cur.split('/'):[]){acc=acc?acc+'/'+part:part;nav.append(' / ',el('a',part,{href:'#'+encodeURIComponent(acc)}))}
+  if(!d.entries.length){const tr=el('tr');tr.append(el('td','(空目录)'));tb.append(tr)}
+  for(const e of d.entries){
+    const p = cur?cur+'/'+e.name:e.name, tr=el('tr'), td=el('td');
+    td.append(e.is_dir?el('a','📁 '+e.name+'/',{href:'#'+encodeURIComponent(p)}):el('a','📄 '+e.name,{href:'/files/'+enc(p)}));
+    tr.append(td, el('td',e.is_dir?'':human(e.size),{className:'s'}),
+              el('td',new Date(e.mtime*1000).toLocaleString(),{className:'t'}));
+    tb.append(tr);
+  }
+}
+function uploadOne(f){return new Promise((ok,fail)=>{
+  const x=new XMLHttpRequest();
+  x.open('POST','/api/upload?path='+encodeURIComponent(cur)+'&name='+encodeURIComponent(f.name));
+  x.upload.onprogress=ev=>{$('status').textContent=f.name+'  '+(ev.loaded*100/ev.total).toFixed(1)+'%'};
+  x.onload=()=>x.status==200?ok():fail(f.name+': '+x.status+' '+x.responseText);
+  x.onerror=()=>fail(f.name+': 网络错误'); x.send(f);
+})}
+async function upload(files){
+  const errs=[];
+  for(const f of files){try{await uploadOne(f)}catch(e){errs.push(e)}}
+  $('status').textContent=errs.length?'失败:\n'+errs.join('\n'):'上传完成 ('+files.length+' 个文件)';
+  load();
+}
+fetch('/api/info').then(r=>r.json()).then(i=>{
+  $('host').textContent=i.name; document.title='CrossShare - '+i.name;
+  if(!i.upload) return;
+  const up=$('up'); up.hidden=false;
+  $('picker').onchange=ev=>{upload([...ev.target.files]);ev.target.value=''};
+  document.addEventListener('dragover',ev=>{ev.preventDefault();up.classList.add('drag')});
+  document.addEventListener('dragleave',()=>up.classList.remove('drag'));
+  document.addEventListener('drop',ev=>{ev.preventDefault();up.classList.remove('drag');
+    const fs=[...ev.dataTransfer.files]; if(fs.length) upload(fs)});
+});
+window.onhashchange=load; load();
+</script></body></html>

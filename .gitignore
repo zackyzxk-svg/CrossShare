@@ -1,0 +1,13 @@
+# 虚拟环境和构建产物默认在仓库外层; 这些规则兜底 (例如 CI 在仓库内构建)
+.venv/
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.pyc
+.DS_Store
+
+# iOS: 工程由 ios/project.yml 用 xcodegen 生成; 个人签名设置不提交
+ios/CrossShare.xcodeproj/
+ios/Config/Local.xcconfig
+xcuserdata/

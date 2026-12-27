@@ -1,0 +1,50 @@
+# Xcode 工程定义 (XcodeGen)。生成工程: 在本目录运行 xcodegen, 然后打开 CrossShare.xcodeproj
+# 签名在 Config/Local.xcconfig 中配置 (不提交), 见 README。
+name: CrossShare
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.4.0"   # 与 src/crossshare/constants.py 中的 VERSION 保持一致
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  CrossShare:
+    type: application
+    platform: iOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources:
+      - path: CrossShare
+      # 浏览器访问手机时显示的网页, 与桌面端共用同一个文件
+      - path: ../src/crossshare/server/web/index.html
+        buildPhase: resources
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: CrossShare/Info.plist
+      properties:
+        CFBundleDisplayName: CrossShare
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # 共享目录 (App 的文稿目录) 显示在「文件」App 的「我的 iPhone › CrossShare」下
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        NSLocalNetworkUsageDescription: CrossShare 需要访问本地网络, 让同一网络中的电脑连接本机并传输文件。

@@ -1,0 +1,9 @@
+// 签名设置。个人设置写在同目录的 Local.xcconfig (不提交到仓库), 例如:
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PRODUCT_BUNDLE_IDENTIFIER = com.yourname.crossshare
+// 免费 Apple ID 要求 Bundle ID 全球唯一, 如果下面的默认值被占用, 在 Local.xcconfig 中改掉即可。
+CODE_SIGN_STYLE = Automatic
+PRODUCT_BUNDLE_IDENTIFIER = com.crossshare.ios
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"
