@@ -81,7 +81,9 @@ jobs:
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # GitHub 的 macOS 机器经常排不上队; 不让它挡住发布, 已成功平台的安装包照常上传。
+    # macOS DMG 可在本机用 packaging/build_macos.sh 构建后补传到 Release (同时支持 Apple 芯片和 Intel)。
+    if: always() && startsWith(github.ref, 'refs/tags/v')
     needs: [build, ios]
     runs-on: ubuntu-latest
     permissions:
@@ -93,4 +95,5 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: CrossShare-*
+          fail_on_unmatched_files: false
           generate_release_notes: true
