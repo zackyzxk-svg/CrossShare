@@ -1,6 +1,5 @@
 """通用工具: 格式化、本机地址、路径处理。"""
 import os
-import socket
 
 from .errors import CSError
 
@@ -14,23 +13,9 @@ def human(n):
 
 
 def local_ips():
-    """本机 IPv4 地址, 默认路由所在网卡的地址排在最前。"""
-    primary = None
-    ips = set()
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.connect(("8.8.8.8", 80))  # UDP connect 不会真正发包, 只用于选出默认网卡
-        primary = s.getsockname()[0]
-        ips.add(primary)
-        s.close()
-    except OSError:
-        pass
-    try:
-        for ip in socket.gethostbyname_ex(socket.gethostname())[2]:
-            ips.add(ip)
-    except OSError:
-        pass
-    return sorted((ip for ip in ips if not ip.startswith("127.")), key=lambda ip: (ip != primary, ip))
+    """本机可供其他设备连接的 IPv4 地址, 默认路由所在网卡的地址排在最前。"""
+    from .netinfo import interfaces
+    return [i["ip"] for i in interfaces()]
 
 
 def unique_path(path, taken=()):

@@ -12,13 +12,15 @@ final class AppModel: ObservableObject {
     @AppStorage("name") var name = UIDevice.current.name
     @AppStorage("allowUpload") var allowUpload = true
     @AppStorage("port") var port = Int(CS.defaultPort)
+    /// 有多个网络连接时, 显示哪块网卡的地址; 空 = 默认 (Wi-Fi 优先)
+    @AppStorage("interface") var preferredInterface = ""
     /// 共享密码只保存在内存里, 不写入磁盘。
     @Published var password = ""
 
     @Published private(set) var sharing = false
     @Published private(set) var starting = false
     @Published private(set) var activePort: UInt16 = 0
-    @Published private(set) var addresses: [String] = []
+    @Published private(set) var addresses: [LANAddress] = []
     @Published private(set) var transfers: [TransferSnapshot] = []
     @Published var message: String?
     /// 收到文件后递增, 文件列表据此刷新。
@@ -45,8 +47,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var urls: [String] {
-        addresses.map { "\($0):\(activePort)" }
+    /// 当前显示的地址: 用户选过的网卡还在就用它, 否则用第一个 (Wi-Fi 优先)。
+    var selectedAddress: LANAddress? {
+        addresses.first { $0.interface == preferredInterface } ?? addresses.first
+    }
+
+    var displayAddress: String? {
+        selectedAddress.map { "\($0.ip):\(activePort)" }
     }
 
     var hasRunningTransfers: Bool {

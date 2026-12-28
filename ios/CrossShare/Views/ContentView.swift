@@ -51,25 +51,36 @@ struct ContentView: View {
             .disabled(model.starting)
 
             if model.sharing {
-                if model.urls.isEmpty {
+                if let addr = model.displayAddress {
+                    HStack {
+                        Text(addr)
+                            .font(.system(.title2, design: .monospaced).weight(.semibold))
+                            .textSelection(.enabled)
+                            .minimumScaleFactor(0.6)
+                            .lineLimit(1)
+                        Spacer()
+                        Button {
+                            UIPasteboard.general.string = addr
+                        } label: {
+                            Image(systemName: "doc.on.doc")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("复制地址")
+                    }
+                    if model.addresses.count > 1 {
+                        Picker("网络", selection: Binding(
+                            get: { model.selectedAddress?.interface ?? "" },
+                            set: { model.preferredInterface = $0 })) {
+                            ForEach(model.addresses) { a in
+                                Text("\(a.label)  \(a.ip)").tag(a.interface)
+                            }
+                        }
+                    } else if let a = model.selectedAddress {
+                        LabeledContent("网络", value: a.label)
+                    }
+                } else {
                     Text("未连接 Wi-Fi。请连接与电脑相同的网络, 或打开个人热点让电脑连接。")
                         .foregroundStyle(.secondary)
-                } else {
-                    ForEach(model.urls, id: \.self) { url in
-                        HStack {
-                            Text(url)
-                                .font(.system(.title3, design: .monospaced))
-                                .textSelection(.enabled)
-                            Spacer()
-                            Button {
-                                UIPasteboard.general.string = url
-                            } label: {
-                                Image(systemName: "doc.on.doc")
-                            }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("复制地址")
-                        }
-                    }
                 }
             }
         } header: {
@@ -77,7 +88,9 @@ struct ContentView: View {
         } footer: {
             if model.sharing {
                 // verbatim: 避免 "http://" 被当成链接渲染
-                Text(verbatim: "在电脑上的 CrossShare「附近设备」下方输入上面的地址即可连接; 没装 CrossShare 的设备可以用浏览器打开 http://地址。共享期间请保持本 App 在前台。")
+                Text(verbatim: "在电脑上的 CrossShare「附近设备」下方输入上面的地址即可连接; 没装 CrossShare 的设备可以用浏览器打开 http://\(model.displayAddress ?? "地址")。"
+                     + (model.addresses.count > 1 ? "本机有多个网络连接, 请选择电脑所在网络的地址。" : "")
+                     + "共享期间请保持本 App 在前台。")
             } else {
                 Text("开始共享后, 同一网络中的电脑可以连接本机, 发送文件到手机或从手机下载文件。")
             }

@@ -18,7 +18,7 @@ from ..discovery import discover, discovery_responder
 from ..errors import Cancelled, CSError
 from ..progress import NullProgress, TransferStat
 from ..server import make_server
-from ..utils import local_ips
+from .. import netinfo
 
 APP_NAME = "CrossShare"
 UI_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "index.html")
@@ -50,7 +50,7 @@ def open_in_file_manager(path):
 
 class Settings:
     """持久化的设置。出于安全考虑, 密码只保存在内存里, 不写入磁盘。"""
-    FIELDS = ("share_dir", "name", "allow_upload", "port", "download_dir", "max_tasks", "threads")
+    FIELDS = ("share_dir", "name", "allow_upload", "port", "download_dir", "max_tasks", "threads", "interface")
 
     def __init__(self):
         self.path = os.path.join(config_dir(), "settings.json")
@@ -61,6 +61,7 @@ class Settings:
         self.download_dir = default_downloads()
         self.max_tasks = 3              # 同时进行的任务数, 其余排队
         self.threads = WORKERS     # 每个任务的并行连接数
+        self.interface = ""             # 显示哪块网卡的地址; 空 = 默认网卡
         try:
             with open(self.path, encoding="utf-8") as f:
                 data = json.load(f)
@@ -125,11 +126,13 @@ class Api:
     # ---------------- 状态与设置
     def get_state(self):
         sharing = self._httpd is not None
-        urls = []
+        ifaces, address = [], None
         if sharing:
-            urls = [f"http://{ip}:{self._cfg.port}/" for ip in (local_ips() or ["127.0.0.1"])]
+            ifaces = [dict(i, address=f"{i['ip']}:{self._cfg.port}") for i in netinfo.interfaces()]
+            chosen = netinfo.pick(ifaces, self._settings.interface)
+            address = chosen["address"] if chosen else f"127.0.0.1:{self._cfg.port}"
         return {"version": VERSION, "settings": self._settings.as_dict(), "sharing": sharing,
-                "has_password": bool(self._password), "urls": urls,
+                "has_password": bool(self._password), "address": address, "interfaces": ifaces,
                 "port": self._cfg.port if sharing else None,
                 "tasks": [t.as_dict() for t in self._tasks.values()] + list(self._remote.values())}
 
@@ -161,6 +164,8 @@ class Api:
             self._settings.max_tasks = max(1, min(int(data["max_tasks"]), 10))
             with self._slots:
                 self._slots.notify_all()  # 调大后让排队的任务立即开始
+        if "interface" in data:
+            self._settings.interface = str(data["interface"])[:128]
         if "threads" in data:
             self._settings.threads = max(1, min(int(data["threads"]), MAX_WORKERS))
         self._settings.save()

@@ -30,7 +30,9 @@ button.d{color:var(--err)}
 .hint{color:var(--mut);font-size:13px}
 .status{display:inline-flex;align-items:center;gap:6px;font-weight:600}
 .dot{width:9px;height:9px;border-radius:50%;background:#9ca3af} .dot.on{background:var(--ok)}
-.urls a{display:block;color:var(--c);cursor:pointer;margin:3px 0;user-select:text;font-family:ui-monospace,Menlo,Consolas,monospace}
+.addr{font:600 26px ui-monospace,Menlo,Consolas,monospace;user-select:text;letter-spacing:.5px}
+.addr-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 8px}
+.addr-row select{padding:6px 8px;border:1px solid #cfd6e1;border-radius:6px;font:inherit;background:#fff}
 .list{border:1px solid var(--bd);border-radius:8px;overflow:hidden;background:#fff}
 .item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #f0f2f5}
 .item:last-child{border-bottom:0}
@@ -79,9 +81,14 @@ button.d{color:var(--err)}
       <div class="err" id="share_err"></div>
     </div>
     <div class="card" id="urlcard" style="display:none">
-      <div style="font-weight:600;margin-bottom:4px">其他设备可通过浏览器访问 (手机也可以):</div>
-      <div class="urls" id="urls"></div>
-      <div class="hint">安装了 CrossShare 的电脑会在「附近设备」里自动看到本机。</div>
+      <div style="font-weight:600">本机地址</div>
+      <div class="addr-row">
+        <span class="addr" id="addr"></span>
+        <button class="b" id="copy_addr">复制</button>
+        <button class="b" id="open_addr">在浏览器中打开</button>
+        <select id="iface" title="本机有多个网络连接时, 选择对方所在网络的地址"></select>
+      </div>
+      <div class="hint" id="addr_hint"></div>
     </div>
     <div class="card">
       <div style="font-weight:600;margin-bottom:6px">收到的文件</div>
@@ -173,8 +180,19 @@ function render(s){
   for (const id of ['name','port','password','allow_upload']) $(id).disabled = s.sharing;
   document.querySelector('[data-choose=share_dir]').disabled = s.sharing;
   $('urlcard').style.display = s.sharing ? '' : 'none';
-  const u = $('urls'); u.innerHTML = '';
-  for (const url of s.urls){ const a = el('a', url); a.onclick = () => api.open_url(url); u.append(a) }
+  $('addr').textContent = s.address || '';
+  const sel = $('iface'), ifs = s.interfaces || [];
+  sel.style.display = ifs.length > 1 ? '' : 'none';
+  if (document.activeElement !== sel) {
+    sel.innerHTML = '';
+    for (const i of ifs) {
+      const o = el('option', i.label + '  ' + i.ip + (i.primary ? '  (默认)' : ''));
+      o.value = i.name; o.selected = i.address === s.address; sel.append(o);
+    }
+  }
+  $('addr_hint').textContent = !ifs.length ? '未连接网络, 只有本机可以访问。'
+    : '其他设备在 CrossShare「附近设备」里会自动看到本机, 也可以手动输入上面的地址; 没装 CrossShare 的设备 (如手机) 用浏览器打开 http://' + s.address + ' 即可。'
+      + (ifs.length > 1 ? ' 本机有多个网络连接, 请选择对方所在网络的地址。' : '');
   for (const t of s.tasks) tasks.set(t.id, t);
   renderTasks();
 }
@@ -193,6 +211,12 @@ $('toggle').onclick = async () => {
 for (const id of ['max_tasks', 'threads']) $(id).onchange = async () => {
   try { render(await api.save_settings({[id]: +$(id).value})); toast('已保存') } catch (e) { toast(errMsg(e)) }
 };
+$('iface').onchange = async () => render(await api.save_settings({interface: $('iface').value}));
+$('copy_addr').onclick = async () => {
+  try { await navigator.clipboard.writeText(state.address); toast('已复制 ' + state.address) }
+  catch (e) { toast('复制失败, 请手动选择地址复制') }
+};
+$('open_addr').onclick = () => api.open_url('http://' + state.address + '/');
 $('allow_upload').onchange = () => api.save_settings({allow_upload: $('allow_upload').checked}).then(render);
 
 // ---------------- 附近设备

@@ -11,7 +11,8 @@ from .discovery import discover, discovery_responder
 from .errors import CSError
 from .progress import Progress
 from .server import make_server
-from .utils import human, local_ips
+from .netinfo import interfaces
+from .utils import human
 
 
 def cmd_serve(args):
@@ -40,9 +41,14 @@ def cmd_serve(args):
     print(f"共享目录: {root}")
     print(f"上传: {'允许' if cfg.allow_upload else '禁止 (加 --upload 开启)'}")
     print(f"密码: {'已设置' if password else '未设置, 同一网络内任何人都可访问'}")
-    print("在浏览器中打开:")
-    for ip in local_ips() or ["127.0.0.1"]:
-        print(f"    http://{ip}:{cfg.port}/")
+    ifaces = interfaces()
+    if ifaces:
+        print("本机地址 (其他设备输入此地址连接, 或用浏览器打开):")
+        for i in ifaces:
+            mark = "  ← 默认" if i["primary"] and len(ifaces) > 1 else ""
+            print(f"    http://{i['ip']}:{cfg.port}/    {i['label']}{mark}")
+    else:
+        print(f"未连接网络, 本机可访问: http://127.0.0.1:{cfg.port}/")
     print("按 Ctrl+C 停止")
     try:
         httpd.serve_forever()
