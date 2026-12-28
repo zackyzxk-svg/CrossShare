@@ -69,7 +69,20 @@ def parse_range(header, size):
 def resolve(root, rel):
     """把相对路径解析到共享根目录内; 越界(含符号链接越界)时抛 PermissionError。"""
     rel = (rel or "").replace("\\", "/").lstrip("/")
-    full = os.path.realpath(os.path.join(root, rel))
+    # 只对已存在的部分做 realpath, 不存在的尾部 (例如上传到新建目录) 原样拼上。
+    # Windows 上对不存在的路径做 realpath, 在其他线程同时创建上级目录时结果不稳定。
+    existing, tail = os.path.join(root, rel), []
+    while not os.path.lexists(existing):
+        existing, name = os.path.split(existing)
+        if not name:
+            break
+        tail.append(name)
+    if ".." in tail:
+        raise PermissionError(rel)
+    real = os.path.realpath(existing)
+    if os.name == "nt" and real.startswith("\\\\?\\") and not root.startswith("\\\\?\\"):
+        real = real[4:]  # 并发创建目录时 realpath 偶尔会保留 \\?\ 前缀, 与 root 比较会被当成不同盘符
+    full = os.path.join(real, *reversed(tail))
     try:
         inside = os.path.normcase(os.path.commonpath([root, full])) == os.path.normcase(root)
     except ValueError:  # Windows 下不同盘符
